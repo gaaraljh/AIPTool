@@ -208,6 +208,7 @@ Public Class clsBomTool
 		Public PartNumber As String
 		Public Category As String
 		Public Material As String
+		Public DocumentAppearance As String
 		Public Volume As String
 		Public Description As String
 		Public Thumbnail As System.Drawing.Image
@@ -303,6 +304,7 @@ Public Class clsBomTool
 	Dim g_clipboardList As New List(Of String)()
 	Dim g_clipboardColNames As New List(Of String)()
 	Dim g_pasteTargetCells As New List(Of DataGridViewCell)()
+	Dim g_appearanceNames As New List(Of String)()   ' 外观名称库（分组排序后），供粘贴时匹配规范名
 
 	' ------------------------------------------
 	' 缩略图弹窗与多线程控制
@@ -1329,6 +1331,7 @@ Public Class clsBomTool
 		Select Case pn.ToLower()
 			Case "类别", "category" : Return If(rr.Category Is Nothing, "", rr.Category)
 			Case "材料", "material" : Return If(rr.Material Is Nothing, "", rr.Material)
+			Case "文档外观", "document appearance" : Return If(rr.DocumentAppearance Is Nothing, "", rr.DocumentAppearance)
 			Case "描述", "description" : Return If(rr.Description Is Nothing, "", rr.Description)
 			Case "零件代号", "part number" : Return If(rr.PartNumber Is Nothing, "", rr.PartNumber)
 			Case "图号" : Return If(rr.DrawingNo Is Nothing, "", rr.DrawingNo)
@@ -2263,6 +2266,153 @@ Public Class clsBomTool
 		End Try
 	End Sub
 
+	' 加载文档外观下拉列表：按来源分组（当前BOM / 项目文档 / 各外观库），组内按名称排序
+	Sub LoadAppearanceList()
+		Try
+			If g_grid Is Nothing OrElse Not g_grid.Columns.Contains("cDocApp") Then Return
+			Dim appCol As DataGridViewComboBoxColumn = Nothing
+			If TypeOf g_grid.Columns("cDocApp") Is DataGridViewComboBoxColumn Then
+				appCol = CType(g_grid.Columns("cDocApp"), DataGridViewComboBoxColumn)
+				appCol.Items.Clear()
+				appCol.Items.Add("")
+			End If
+			g_appearanceNames.Clear()
+
+			' 按来源分组收集：来源名 -> 外观名列表
+			Dim groups As New Dictionary(Of String, List(Of String))(StringComparer.OrdinalIgnoreCase)
+			Dim AddApp As Action(Of String, String) = Sub(src As String, nm As String)
+														If String.IsNullOrEmpty(nm) Then Return
+														If Not groups.ContainsKey(src) Then groups(src) = New List(Of String)()
+														If Not groups(src).Contains(nm) Then groups(src).Add(nm)
+													End Sub
+
+			' ① 当前BOM中已出现的外观
+			For Each rr As BomDataRow In g_rows
+				AddApp("当前BOM", rr.DocumentAppearance)
+			Next
+
+			' ② 当前项目：所有已打开文档的外观资产
+			Try
+				For Each od As Document In ThisApplication.Documents
+					Try
+						For Each aset As Object In od.Assets
+							Try
+								If aset.Type <> AssetTypeEnum.kAssetTypeAppearance Then Continue For
+								AddApp("项目文档", CStr(aset.DisplayName))
+							Catch : End Try
+						Next
+					Catch : End Try
+				Next
+			Catch : End Try
+
+			' ③ Inventor 外观库：每个库单独作为一组（组名=库名）
+			Try
+				Dim assetLibs As Object = ThisApplication.AssetLibraries
+				For Each assetLib As Object In assetLibs
+					Try
+						Dim libName As String = CStr(assetLib.DisplayName)
+						For Each ap As Object In assetLib.AppearanceAssets
+							AddApp(libName, CStr(ap.DisplayName))
+						Next
+					Catch : End Try
+				Next
+			Catch : End Try
+
+			' ④ 输出顺序：当前BOM、项目文档优先，其余外观库按库名排序；组内外观按名称排序
+			Dim fixedGroups As New List(Of String) From {"当前BOM", "项目文档"}
+			Dim libNames As New List(Of String)()
+			For Each k As String In groups.Keys
+				If Not fixedGroups.Contains(k) Then libNames.Add(k)
+			Next
+			libNames.Sort(StringComparer.CurrentCultureIgnoreCase)
+
+			Dim seen As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+			For Each src As String In fixedGroups
+				If groups.ContainsKey(src) Then AddSortedGroup(appCol, groups(src), seen)
+			Next
+			For Each libName As String In libNames
+				AddSortedGroup(appCol, groups(libName), seen)
+			Next
+		Catch ' 忽略：iLogic环境下此操作可能失败，不打断流程
+		End Try
+	End Sub
+
+	' 把一个来源组内的外观按名称排序后加入下拉列表（跨组按名称去重，保留先出现的来源）
+	Sub AddSortedGroup(appCol As DataGridViewComboBoxColumn, names As List(Of String), seen As HashSet(Of String))
+		Try
+			Dim sorted As New List(Of String)(names)
+			sorted.Sort(StringComparer.CurrentCultureIgnoreCase)
+			For Each nm As String In sorted
+				If seen.Add(nm) Then
+					If appCol IsNot Nothing Then appCol.Items.Add(nm)
+					g_appearanceNames.Add(nm)
+				End If
+			Next
+		Catch : End Try
+	End Sub
+
+	' 把用户粘贴/输入的外观名匹配到外观库中的规范名称：
+	' ① 不区分大小写精确匹配 ② 包含匹配（输入⊂库名 或 库名⊂输入）③ 无匹配则原样返回
+	Function MatchAppearanceName(raw As String) As String
+		If String.IsNullOrEmpty(raw) Then Return raw
+		Dim s As String = raw.Trim()
+		If s = "" Then Return s
+		If g_appearanceNames Is Nothing OrElse g_appearanceNames.Count = 0 Then Return s
+
+		' ① 精确匹配（忽略大小写）
+		For Each nm As String In g_appearanceNames
+			If String.Compare(nm, s, True) = 0 Then Return nm
+		Next
+		' ② 包含匹配
+		For Each nm As String In g_appearanceNames
+			If nm.IndexOf(s, StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+			   s.IndexOf(nm, StringComparison.OrdinalIgnoreCase) >= 0 Then Return nm
+		Next
+		Return s
+	End Function
+
+	' 将指定外观名称设为文档当前外观（优先文档内资产，其次外观库复制到文档）
+	Sub SetDocAppearance(tDoc As Document, appName As String)
+		If tDoc Is Nothing OrElse String.IsNullOrEmpty(appName) Then Return
+		If tDoc.DocumentType <> kPartDocumentObject Then Return
+		Try
+			Dim pDoc As PartDocument = CType(tDoc, PartDocument)
+			Dim target As Asset = Nothing
+
+			' ① 文档内已有外观
+			For Each aset As Object In pDoc.Assets
+				Try
+					If aset.Type <> AssetTypeEnum.kAssetTypeAppearance Then Continue For
+					If String.Compare(CStr(aset.DisplayName), appName, True) = 0 Then
+						target = CType(aset, Asset) : Exit For
+					End If
+				Catch : End Try
+			Next
+
+			' ② 外观库中查找并复制到文档
+			If target Is Nothing Then
+				Try
+					For Each assetLib As Object In ThisApplication.AssetLibraries
+						If target IsNot Nothing Then Exit For
+						Try
+							For Each ap As Object In assetLib.AppearanceAssets
+								Try
+									If String.Compare(CStr(ap.DisplayName), appName, True) = 0 Then
+										target = CType(ap, Asset).CopyTo(pDoc)
+										Exit For
+									End If
+								Catch : End Try
+							Next
+						Catch : End Try
+					Next
+				Catch : End Try
+			End If
+
+			' ③ 设为当前外观
+			If target IsNot Nothing Then pDoc.ActiveAppearance = target
+		Catch : End Try
+	End Sub
+
 	Sub LoadTypeIcons()
 		Try
 			g_typeIcons.Clear()
@@ -2564,6 +2714,7 @@ Public Class clsBomTool
 			Dim dispCat As String = r.Category
 			Dim dispBom As String = BomStructToStr(r.BomStruct)
 			Dim dispMat As String = r.Material
+			Dim dispDocApp As String = If(r.DocumentAppearance Is Nothing, "", r.DocumentAppearance)
 			Dim dispDesc As String = r.Description
 			Dim dispQty As Integer = r.Qty
 			Dim dispThumb As System.Drawing.Image = r.Thumbnail
@@ -2578,6 +2729,7 @@ Public Class clsBomTool
 				dispCat = MergeStringField(displayPno, Function(rx) rx.Category)
 				dispBom = MergeStringField(displayPno, Function(rx) BomStructToStr(rx.BomStruct))
 				dispMat = MergeStringField(displayPno, Function(rx) rx.Material)
+				dispDocApp = MergeStringField(displayPno, Function(rx) If(rx.DocumentAppearance Is Nothing, "", rx.DocumentAppearance))
 				dispDesc = MergeStringField(displayPno, Function(rx) rx.Description)
 				Dim thumbKeys As New List(Of String)
 				For Each r2 As BomDataRow In g_rows
@@ -2607,6 +2759,9 @@ Public Class clsBomTool
 			If g_grid.Columns.Contains("cMat") Then
 				Try : rowCells("cMat").Value = dispMat : Catch : End Try
 			End If
+			If g_grid.Columns.Contains("cDocApp") Then
+				Try : rowCells("cDocApp").Value = dispDocApp : Catch : End Try
+			End If
 			If g_grid.Columns.Contains("cDesc") Then rowCells("cDesc").Value = dispDesc
 			If g_grid.Columns.Contains("cBom") Then
 				Try : rowCells("cBom").Value = dispBom : Catch : End Try
@@ -2616,6 +2771,11 @@ Public Class clsBomTool
 				Dim matCb As DataGridViewComboBoxColumn = CType(g_grid.Columns("cMat"), DataGridViewComboBoxColumn)
 				Dim matVal As String = SafeStr(g_grid.Rows(rowIdx).Cells("cMat").Value)
 				If Not String.IsNullOrEmpty(matVal) AndAlso Not matCb.Items.Contains(matVal) Then matCb.Items.Add(matVal)
+			End If
+			If g_grid.Columns.Contains("cDocApp") AndAlso TypeOf g_grid.Columns("cDocApp") Is DataGridViewComboBoxColumn Then
+				Dim appCb As DataGridViewComboBoxColumn = CType(g_grid.Columns("cDocApp"), DataGridViewComboBoxColumn)
+				Dim appVal As String = SafeStr(g_grid.Rows(rowIdx).Cells("cDocApp").Value)
+				If Not String.IsNullOrEmpty(appVal) AndAlso Not appCb.Items.Contains(appVal) Then appCb.Items.Add(appVal)
 			End If
 			If g_grid.Columns.Contains("cBom") AndAlso TypeOf g_grid.Columns("cBom") Is DataGridViewComboBoxColumn Then
 				Dim bomCb As DataGridViewComboBoxColumn = CType(g_grid.Columns("cBom"), DataGridViewComboBoxColumn)
@@ -2882,7 +3042,7 @@ Public Class clsBomTool
 
 			'内置可选列状态（存在=true，已删除=false）
 			WrIni.BomIniEraseSection("BuiltinCols")
-			Dim builtinOptional() As String = {"cFile", "cDno", "cPno", "cCat", "cQty", "cMat", "cDesc", "cBom", "cDwg", "cThumb"}
+			Dim builtinOptional() As String = {"cFile", "cDno", "cPno", "cCat", "cQty", "cMat", "cDocApp", "cDesc", "cBom", "cDwg", "cThumb"}
 			For Each bcn As String In builtinOptional
 				Dim exists As Boolean = g_grid IsNot Nothing AndAlso g_grid.Columns.Contains(bcn)
 				WrIni.BomIniWrite("BuiltinCols", bcn, exists.ToString().ToLower())
@@ -2981,7 +3141,7 @@ Public Class clsBomTool
 			End If
 			' 恢复内置可选列状态
 			Dim builtinSec As Dictionary(Of String, String) = ReadSection(g_settingsFile, "BuiltinCols")
-			Dim builtinOptCols() As String = {"cFile", "cDno", "cPno", "cCat", "cQty", "cMat", "cDesc", "cBom", "cDwg", "cThumb"}
+			Dim builtinOptCols() As String = {"cFile", "cDno", "cPno", "cCat", "cQty", "cMat", "cDocApp", "cDesc", "cBom", "cDwg", "cThumb"}
 			For Each bcn As String In builtinOptCols
 				If builtinSec.ContainsKey(bcn) Then
 					Dim shouldExist As Boolean = (builtinSec(bcn).ToLower() = "true")
@@ -3285,6 +3445,7 @@ Public Class clsBomTool
 					Case "cCat" : colNames.Add("Category") : colHdrs.Add(hdr)
 					Case "cQty" : colNames.Add("__qty__") : colHdrs.Add(hdr)
 					Case "cMat" : colNames.Add("Material") : colHdrs.Add(hdr)
+					Case "cDocApp" : colNames.Add("DocumentAppearance") : colHdrs.Add(hdr)
 					Case "cDesc" : colNames.Add("Description") : colHdrs.Add(hdr)
 					Case "cBom" : colNames.Add("__bom__") : colHdrs.Add(hdr)
 					Case "cDwg" : colNames.Add("__dwg__") : colHdrs.Add(hdr)
@@ -3332,6 +3493,7 @@ Public Class clsBomTool
 						Case "Category" : v = If(r.Category Is Nothing, "", r.Category)
 						Case "__qty__" : v = r.Qty.ToString()
 						Case "Material" : v = If(r.Material Is Nothing, "", r.Material)
+						Case "DocumentAppearance" : v = If(r.DocumentAppearance Is Nothing, "", r.DocumentAppearance)
 						Case "Description" : v = If(r.Description Is Nothing, "", r.Description)
 						Case "__bom__" : v = BomStructToStr(r.BomStruct)
 						Case "__dwg__" : v = r.HasDrawing
@@ -3740,6 +3902,8 @@ Public Class clsBomTool
 											If tDoc.DocumentType = kPartDocumentObject Then
 												Try : dtp.Item("Material").Value = v : Catch : End Try
 											End If
+										Case "DocumentAppearance"
+											SetDocAppearance(tDoc, v)
 										Case "Description"
 											dtp.Item("Description").Value = v
 										Case Else
@@ -5746,6 +5910,14 @@ Public Class clsBomTool
 						Case "cPno" : rr.PartNumber = singleVal
 						Case "cDesc" : rr.Description = singleVal
 						Case "cMat" : rr.Material = singleVal
+						Case "cDocApp"
+							Dim appMatch As String = MatchAppearanceName(singleVal)
+							rr.DocumentAppearance = appMatch
+							If g_grid.Columns.Contains("cDocApp") AndAlso TypeOf g_grid.Columns("cDocApp") Is DataGridViewComboBoxColumn Then
+								Dim appCbPaste As DataGridViewComboBoxColumn = CType(g_grid.Columns("cDocApp"), DataGridViewComboBoxColumn)
+								If Not appCbPaste.Items.Contains(appMatch) Then appCbPaste.Items.Add(appMatch)
+							End If
+							Try : cell.Value = appMatch : Catch : End Try
 						Case "cCat" : rr.Category = singleVal
 						Case "cDno" : rr.DrawingNo = singleVal
 						Case Else
@@ -5902,6 +6074,7 @@ Public Class clsBomTool
 		Next
 		LoadTypeIcons()
 		LoadMaterialList()
+		LoadAppearanceList()
 
 		' ── 6. 重建表格 ──
 		RefreshGridRows()
@@ -6031,6 +6204,7 @@ Public Class clsBomTool
 		AddBuiltinCol("cCat", "类别", False, False, Scaled(90), False, False)
 		AddBuiltinCol("cQty", "统计数量", True, False, Scaled(60), True, False)
 		AddBuiltinCol("cMat", "材料", False, False, Scaled(100), False, False)
+		AddBuiltinCol("cDocApp", "文档外观", False, False, Scaled(120), False, False)
 		AddBuiltinCol("cDesc", "描述", False, False, Scaled(160), False, False)
 		AddBuiltinCol("cBom", "BOM" & ChrW(32467) & ChrW(26500), False, False, Scaled(80), True, False)
 		AddBuiltinCol("cDwg", ChrW(24037) & ChrW(31243) & ChrW(22270) & ChrW(26159) & ChrW(21542) & ChrW(26377), True, False, Scaled(90), True, False)
@@ -6666,6 +6840,7 @@ Public Class clsBomTool
 	"图号",
 	"级别序号",
 	"── 内置可选列 ──",
+	"文档外观 [cDocApp]",
 	"统计数量 [cQty]",
 	"文件名 [cFile]",
 	"工程图是否有 [cDwg]",
@@ -7023,9 +7198,13 @@ Public Class clsBomTool
 		RefreshGridRows()
 		LoadTypeIcons()
 		LoadMaterialList()
+		LoadAppearanceList()
 		AddHandler g_grid.CellPainting, AddressOf OnTypeCellPainting
 		AddHandler g_grid.CellValueChanged, AddressOf OnCellValueChanged
 		AddHandler g_grid.CellEndEdit, AddressOf OnCellLeave_Pno
+		' 文档外观列：编辑时设为可输入 ComboBox（允许自由输入/粘贴，再匹配库中规范名）
+		AddHandler g_grid.EditingControlShowing, AddressOf OnGridEditingControlShowing
+		AddHandler g_grid.CellValidating, AddressOf OnGridCellValidating
 		' 忽略ComboBox值无效错误（值不在列表时不报错）
 		AddHandler g_grid.DataError, AddressOf OnGridDataError
 
@@ -7186,6 +7365,38 @@ Public Class clsBomTool
 		Return True
 	End Function
 
+	' 文档外观列进入编辑时，把 ComboBox 设为可输入（DropDown），允许自由输入/粘贴
+	Sub OnGridEditingControlShowing(sender As Object, e As DataGridViewEditingControlShowingEventArgs)
+		Try
+			If g_grid Is Nothing OrElse g_grid.CurrentCell Is Nothing Then Return
+			If g_grid.CurrentCell.OwningColumn.Name <> "cDocApp" Then Return
+			Dim cb As System.Windows.Forms.ComboBox = TryCast(e.Control, System.Windows.Forms.ComboBox)
+			If cb IsNot Nothing Then
+				cb.DropDownStyle = ComboBoxStyle.DropDown
+				cb.AutoCompleteMode = AutoCompleteMode.SuggestAppend
+				cb.AutoCompleteSource = AutoCompleteSource.ListItems
+			End If
+		Catch : End Try
+	End Sub
+
+	' 文档外观列校验：用户自由输入/粘贴的值若不在下拉项中，先匹配库中规范名并动态加入 Items，
+	' 避免 DataGridViewComboBoxCell 因值不在列表而拒绝（DataError）导致输入被清空
+	Sub OnGridCellValidating(sender As Object, e As DataGridViewCellValidatingEventArgs)
+		Try
+			If g_grid.Columns(e.ColumnIndex).Name <> "cDocApp" Then Return
+			If Not TypeOf g_grid.Columns("cDocApp") Is DataGridViewComboBoxColumn Then Return
+			Dim appCol As DataGridViewComboBoxColumn = CType(g_grid.Columns("cDocApp"), DataGridViewComboBoxColumn)
+			Dim raw As String = If(e.FormattedValue Is Nothing, "", e.FormattedValue.ToString())
+			If String.IsNullOrEmpty(raw) Then Return
+			' 先匹配库中规范名
+			Dim matched As String = MatchAppearanceName(raw)
+			' 确保该值在下拉项中（加匹配名和原始名，避免被拒绝且方便后续选择）
+			If Not appCol.Items.Contains(matched) Then appCol.Items.Add(matched)
+			If matched <> raw AndAlso Not appCol.Items.Contains(raw) Then appCol.Items.Add(raw)
+			g_grid.Rows(e.RowIndex).Cells("cDocApp").Value = matched
+		Catch : End Try
+	End Sub
+
 	' ★ 单元格内容变化时标记 g_isDirty
 	Sub OnGridDataError(sender As Object, e As DataGridViewDataErrorEventArgs)
 		' 忽略ComboBox值无效错误，不弹出对话框
@@ -7332,9 +7543,23 @@ Public Class clsBomTool
 					If cellPno <> MULTI_VAL Then rr.PartNumber = cellPno
 					Dim cv_cat As String = If(g_grid.Columns.Contains("cCat"), SafeStr(dgvRow.Cells("cCat").Value), rr.Category)
 					Dim cv_mat As String = If(g_grid.Columns.Contains("cMat"), SafeStr(dgvRow.Cells("cMat").Value), rr.Material)
+					Dim cv_docapp As String = If(g_grid.Columns.Contains("cDocApp"), SafeStr(dgvRow.Cells("cDocApp").Value), rr.DocumentAppearance)
 					Dim cv_desc As String = If(g_grid.Columns.Contains("cDesc"), SafeStr(dgvRow.Cells("cDesc").Value), rr.Description)
 					If cv_cat <> MULTI_VAL Then rr.Category = cv_cat
 					If cv_mat <> MULTI_VAL Then rr.Material = cv_mat
+					If cv_docapp <> MULTI_VAL Then
+						' 粘贴/输入后：把外观名匹配到库中规范名，并回写单元格显示
+						Dim matchedApp As String = MatchAppearanceName(cv_docapp)
+						If matchedApp <> cv_docapp AndAlso g_grid.Columns.Contains("cDocApp") AndAlso
+						   TypeOf g_grid.Columns("cDocApp") Is DataGridViewComboBoxColumn Then
+							Dim appCb As DataGridViewComboBoxColumn = CType(g_grid.Columns("cDocApp"), DataGridViewComboBoxColumn)
+							If Not appCb.Items.Contains(matchedApp) Then appCb.Items.Add(matchedApp)
+						End If
+						If matchedApp <> cv_docapp Then
+							Try : dgvRow.Cells("cDocApp").Value = matchedApp : Catch : End Try
+						End If
+						rr.DocumentAppearance = matchedApp
+					End If
 					If cv_desc <> MULTI_VAL Then rr.Description = cv_desc
 					If g_grid.Columns.Contains("cBom") Then
 						Dim cv_bom As String = SafeStr(dgvRow.Cells("cBom").Value)
@@ -7476,6 +7701,19 @@ Public Class clsBomTool
 			matCol.AutoComplete = True
 			matCol.SortMode = DataGridViewColumnSortMode.Automatic
 			g_grid.Columns.Add(matCol)
+		ElseIf cd.ColName = "cDocApp" Then
+			' 文档外观列：下拉选外观，且可通过 EditingControlShowing 设为可编辑（自由输入/粘贴）
+			Dim appCol As New DataGridViewComboBoxColumn()
+			appCol.Name = cd.ColName
+			appCol.HeaderText = cd.Header & " ✎"
+			appCol.ReadOnly = False
+			appCol.Width = cd.InitWidth
+			appCol.Visible = True
+			appCol.FlatStyle = FlatStyle.Flat
+			appCol.DisplayStyle = DataGridViewComboBoxDisplayStyle.DropDownButton
+			appCol.AutoComplete = True
+			appCol.SortMode = DataGridViewColumnSortMode.Automatic
+			g_grid.Columns.Add(appCol)
 		ElseIf cd.ColName = "cBom" Then
 			' BOM结构列：下拉选择
 			Dim cbCol As New DataGridViewComboBoxColumn()
@@ -7585,6 +7823,7 @@ Public Class clsBomTool
 				Case "cCat" : cd.Header = ChrW(31867) & ChrW(21035) : cd.IsReadOnly = False : cd.InitWidth = Scaled(90) : cd.CenterAlign = False
 				Case "cQty" : cd.Header = ChrW(25968) & ChrW(37327) : cd.IsReadOnly = True : cd.InitWidth = Scaled(60) : cd.CenterAlign = True
 				Case "cMat" : cd.Header = ChrW(26448) & ChrW(26009) : cd.IsReadOnly = False : cd.InitWidth = Scaled(100) : cd.CenterAlign = False
+				Case "cDocApp" : cd.Header = "文档外观" : cd.IsReadOnly = False : cd.InitWidth = Scaled(120) : cd.CenterAlign = False
 				Case "cDesc" : cd.Header = ChrW(25551) & ChrW(36848) : cd.IsReadOnly = False : cd.InitWidth = Scaled(160) : cd.CenterAlign = False
 				Case "cDwg" : cd.Header = ChrW(24037) & ChrW(31243) & ChrW(22270) & ChrW(26159) & ChrW(21542) & ChrW(26377) : cd.IsReadOnly = True : cd.InitWidth = Scaled(90) : cd.CenterAlign = True
 				Case "cBom" : cd.Header = "BOM" & ChrW(32467) & ChrW(26500) : cd.IsReadOnly = False : cd.InitWidth = Scaled(80) : cd.CenterAlign = True
@@ -7934,6 +8173,10 @@ Public Class clsBomTool
 					End If
 				Catch : End Try
 			End If
+			' 文档外观：设为零件当前 ActiveAppearance
+			If bomRow.ChangedCols.Contains("cDocApp") Then
+				SetDocAppearance(tDoc, bomRow.DocumentAppearance)
+			End If
 			If bomRow.ChangedCols.Contains("cDesc") Then
 				Try
 					dtp.Item("Description").Value = bomRow.Description
@@ -8115,9 +8358,11 @@ Public Class clsBomTool
 			End If
 			Dim cv_cat As String = If(g_grid.Columns.Contains("cCat"), SafeStr(dgvRow.Cells("cCat").Value), r.Category)
 			Dim cv_mat As String = If(g_grid.Columns.Contains("cMat"), SafeStr(dgvRow.Cells("cMat").Value), r.Material)
+			Dim cv_docapp As String = If(g_grid.Columns.Contains("cDocApp"), SafeStr(dgvRow.Cells("cDocApp").Value), r.DocumentAppearance)
 			Dim cv_desc As String = If(g_grid.Columns.Contains("cDesc"), SafeStr(dgvRow.Cells("cDesc").Value), r.Description)
 			If cv_cat <> MULTI_VAL Then r.Category = cv_cat
 			If cv_mat <> MULTI_VAL Then r.Material = cv_mat
+			If cv_docapp <> MULTI_VAL Then r.DocumentAppearance = MatchAppearanceName(cv_docapp)
 			If cv_desc <> MULTI_VAL Then r.Description = cv_desc
 			If g_grid.Columns.Contains("cBom") Then
 				Dim cv_bom As String = SafeStr(dgvRow.Cells("cBom").Value)
@@ -8298,6 +8543,10 @@ Public Class clsBomTool
 							End If
 						End If
 					Catch : End Try
+				End If
+				' 文档外观：设为零件当前 ActiveAppearance
+				If BOMRow.ChangedCols.Contains("cDocApp") Then
+					SetDocAppearance(tDoc, BOMRow.DocumentAppearance)
 				End If
 				If BOMRow.ChangedCols.Contains("cDesc") Then
 					Try
@@ -8599,7 +8848,10 @@ Public Class clsBomTool
 			End Try
 
 			' ── 子装配：压栈子节点 ──
-			If oOcc.DefinitionDocumentType = kAssemblyDocumentObject Then
+			' 第三方导入的参考文件（BOMStructure=参考/51972）：自身仍读取为一行，但不递归读取其子零件
+			Dim blnIsReference As Boolean = False
+			Try : blnIsReference = (CInt(oOcc.BOMStructure) = 51972) : Catch : End Try
+			If oOcc.DefinitionDocumentType = kAssemblyDocumentObject AndAlso Not blnIsReference Then
 				Dim childList As New List(Of ComponentOccurrence)()
 				For Each childOcc As ComponentOccurrence In oOcc.SubOccurrences
 					Try
@@ -8669,6 +8921,13 @@ Public Class clsBomTool
 				Dim dtp As PropertySet = ps.Item(GUID_DTP)
 				Try : bomRow.PartNumber = CStr(dtp.Item("Part Number").Value) : Catch : bomRow.PartNumber = "" : End Try
 				Try : bomRow.Material = CStr(dtp.Item("Material").Value) : Catch : End Try
+				' ── 文档外观：读取零件当前 ActiveAppearance 的显示名 ──
+				Try
+					If dd.DocumentType = kPartDocumentObject Then
+						Dim pDoc As PartDocument = CType(dd, PartDocument)
+						If pDoc.ActiveAppearance IsNot Nothing Then bomRow.DocumentAppearance = pDoc.ActiveAppearance.DisplayName
+					End If
+				Catch : End Try
 				Try : bomRow.Description = CStr(dtp.Item("Description").Value) : Catch : End Try
 				Try
 					bomRow.DrawingNo = CStr(ps.Item(GUID_UDP).Item(ChrW(22270) & ChrW(21495)).Value)

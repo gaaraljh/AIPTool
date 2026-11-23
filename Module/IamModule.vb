@@ -3771,7 +3771,74 @@ Module IamModule
         MessageBox.Show("检查钣金厚度匹配完成，已打开不匹配的零件。", GLTool， MessageBoxButtons.OK， MessageBoxIcon.Information)
     End Sub
 
+    ''' <summary>
+    ''' 批量更新装配中"螺栓联接/Bolted Connection"（含子部件及阵列）。
+    ''' V2.0：跳过被压缩的螺栓联接。
+    ''' </summary>
+    Public Sub UpdateBoltedConnections()
+        Try
+            If ThisApplication.ActiveDocument.DocumentType <> DocumentTypeEnum.kAssemblyDocumentObject Then
+                MessageBox.Show("该功能仅适用于部件。", GLTool, MessageBoxButtons.OK, MessageBoxIcon.Error)
+                Exit Sub
+            End If
 
+            Dim oAss As AssemblyDocument = ThisApplication.ActiveDocument
+            Dim oCompDef As ComponentDefinition = oAss.ComponentDefinition
+            For Each oCompOcc As ComponentOccurrence In oCompDef.Occurrences
+                Try
+                    If oCompOcc.DefinitionDocumentType = DocumentTypeEnum.kAssemblyDocumentObject Then
+                        If oCompOcc.Name.Contains("螺栓联接") OrElse oCompOcc.Name.Contains("Bolted Connection") Then
+                            UpdateBoltedAss(oCompOcc)
+                        Else
+                            ProcessAllSubOccForBolted(oCompOcc)
+                        End If
+                    End If
+                Catch
+                End Try
+            Next
+        Catch ex As Exception
+            MessageBox.Show("更新螺栓联接失败：" & ex.Message, GLTool, MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
+    End Sub
 
+    ''' <summary>递归处理子级装配中的螺栓联接</summary>
+    Private Sub ProcessAllSubOccForBolted(ByVal oCompOcc As ComponentOccurrence)
+        Try
+            For Each oSubCompOcc As ComponentOccurrence In oCompOcc.SubOccurrences
+                Try
+                    If oSubCompOcc.DefinitionDocumentType = DocumentTypeEnum.kAssemblyDocumentObject Then
+                        If oSubCompOcc.Name.Contains("螺栓联接") OrElse oSubCompOcc.Name.Contains("Bolted Connection") Then
+                            Dim parentOcc As ComponentOccurrence = oSubCompOcc.ParentOccurrence
+                            Try
+                                parentOcc.Edit()
+                                UpdateBoltedAss(oSubCompOcc)
+                                parentOcc.ExitEdit(ExitTypeEnum.kExitToTop)
+                            Catch
+                                Try : parentOcc.ExitEdit(ExitTypeEnum.kExitToTop) : Catch : End Try
+                            End Try
+                        Else
+                            ProcessAllSubOccForBolted(oSubCompOcc)
+                        End If
+                    End If
+                Catch
+                End Try
+            Next
+        Catch
+        End Try
+    End Sub
+
+    ''' <summary>选中螺栓联接并执行手动求解（压缩则跳过）</summary>
+    Private Sub UpdateBoltedAss(ByVal oCompOcc As ComponentOccurrence)
+        Try
+            Dim oAss As AssemblyDocument = ThisApplication.ActiveDocument
+            If Not oCompOcc.Suppressed Then
+                oAss.SelectSet.Select(oCompOcc)
+                ThisApplication.StatusBarText = "正在更新 " & oCompOcc.Name
+                ThisApplication.CommandManager.ControlDefinitions.Item("FDSolveManual").Execute()
+            End If
+            oAss.SelectSet.Clear()
+        Catch
+        End Try
+    End Sub
 
 End Module

@@ -433,9 +433,28 @@ Public Class FormPantone
             End Try
 
             If Frm_Color.ShowDialog = DialogResult.OK Then
+                '先设置外观颜色，再把外观赋给零件/面/实体。
+                '必须先改色后赋值：Inventor 中外观被赋值后，若再修改其颜色参数，
+                '已生效的 ActiveAppearance 不会自动刷新，表现为"颜色加进零件但当前颜色没变"。
+                Try
+                    Dim BooleanAssetValue As BooleanAssetValue = oAsset.Item("common_Tint_toggle")
+                    BooleanAssetValue.Value = True
+                Catch
+                End Try
+
+                If Com_Type.Text = "花纹板" Then
+                    Dim ChoiceAssetValue As ChoiceAssetValue = oAsset.Item("metal_pattern")
+                    ChoiceAssetValue.Value = "metal_diamond_plate"
+                End If
+
+                Dim oColor As ColorAssetValue = oAsset.Item("common_Tint_color")
+                oColor.Value = ThisApplication.TransientObjects.CreateColor(Txt_R.Text, Txt_G.Text, Txt_B.Text)
+
                 Select Case Frm_Color.ColorType
                     Case "Part"
                         DeleteAsset(True, True, True, False)
+                        oInventorPartDocument.ActiveAppearance = oAsset
+                        '再显式重设一次当前外观，强制零件采用刚改好的颜色
                         oInventorPartDocument.ActiveAppearance = oAsset
                     Case "Select"
                         For Each oFace As Face In oFaces
@@ -453,20 +472,6 @@ Public Class FormPantone
                         Next
                         'ReDim oSurfaceBodys(0)
                 End Select
-
-                Try
-                    Dim BooleanAssetValue As BooleanAssetValue = oAsset.Item("common_Tint_toggle")
-                    BooleanAssetValue.Value = True
-                Catch
-                End Try
-
-                If Com_Type.Text = "花纹板" Then
-                    Dim ChoiceAssetValue As ChoiceAssetValue = oAsset.Item("metal_pattern")
-                    ChoiceAssetValue.Value = "metal_diamond_plate"
-                End If
-
-                Dim oColor As ColorAssetValue = oAsset.Item("common_Tint_color")
-                oColor.Value = ThisApplication.TransientObjects.CreateColor(Txt_R.Text, Txt_G.Text, Txt_B.Text)
 
                 oInventorPartDocument.Rebuild()
 
@@ -645,8 +650,9 @@ Public Class FormPantone
         Catch
             oAsset = oInventorPartDocument.Assets.Add(AssetTypeEnum.kAssetTypeAppearance, ReturnAssetType(Com_Type.Text), AssetName, AssetName)
         End Try
-        oInventorPartDocument.ActiveAppearance = oAsset
+        '先设置随机颜色，再设为当前外观（先赋值后改色会导致当前颜色不刷新）
         SetRoundColor(oAsset)
+        oInventorPartDocument.ActiveAppearance = oAsset
         oInventorPartDocument.Rebuild()
 
     End Sub
@@ -701,8 +707,8 @@ Public Class FormPantone
         Catch
             oAsset = oInventorPartDocument.Assets.Add(kAssetTypeAppearance, ReturnAssetType(Com_Type.Text), AssetDisplayName, AssetDisplayName)
         End Try
-        oSurfaceBody.Appearance = oAsset
         SetRoundColor(oAsset)
+        oSurfaceBody.Appearance = oAsset
 
     End Sub
 
@@ -721,8 +727,8 @@ Public Class FormPantone
         Catch
             oAsset = oInventorPartDocument.Assets.Add(kAssetTypeAppearance, ReturnAssetType(Com_Type.Text), AssetDisplayName, AssetDisplayName)
         End Try
-        oFace.Appearance = oAsset
         SetRoundColor(oAsset)
+        oFace.Appearance = oAsset
 
     End Sub
 

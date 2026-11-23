@@ -55,18 +55,35 @@ Public Class FormSheetSettings
     ' 加载图纸真实信息期间为 True，抑制"尺寸/方向变更→回填宽高"事件，避免覆盖真实值
     Private m_loadingSheetInfo As Boolean = False
 
-    ''' <summary>窗体加载：填充下拉框并读取当前图纸信息</summary>
+    ''' <summary>窗体加载：一次性初始化（图标/下拉项/事件），并读取当前图纸信息</summary>
     Private Sub FormSheetSettings_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Try
-            buttonClearSheetSelection.Visible = False
             Me.Icon = My.Resources.GLTool48
             pictureBoxOrientationPreview.SizeMode = PictureBoxSizeMode.CenterImage
             InitializeSheetSizeComboBox()
+            ' FormManager 关闭窗体时只是 Hide（不销毁），再次打开不会触发 Load；
+            ' 故挂 VisibleChanged，保证每次显示都以当前图纸的真实参数重新初始化。
+            AddHandler Me.VisibleChanged, AddressOf FormSheetSettings_VisibleChanged
+            LoadCurrentSheetAsDefault()
+        Catch ex As Exception
+            MessageBox.Show("图纸设置加载失败：" & ex.Message, "图纸设置", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
+    End Sub
+
+    ''' <summary>窗体每次变为可见时：重新读取当前图纸参数（默认显示"当前图纸"模式）</summary>
+    Private Sub FormSheetSettings_VisibleChanged(sender As Object, e As EventArgs)
+        If Me.Visible Then LoadCurrentSheetAsDefault()
+    End Sub
+
+    ''' <summary>以当前图纸（名称/尺寸/标题栏/方向/标题栏位置）初始化控件，默认进入"当前图纸"模式</summary>
+    Private Sub LoadCurrentSheetAsDefault()
+        Try
             SetCurrentSheetMode(True)
+            buttonClearSheetSelection.Visible = False
             LoadCurrentSheetInfoToControls()
             SetPreviewImageByTitleBlockLocation(GetSelectedTitleBlockLocation())
         Catch ex As Exception
-            MessageBox.Show("图纸设置加载失败：" & ex.Message, "图纸设置", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            MessageBox.Show("读取当前图纸信息失败：" & ex.Message, "图纸设置", MessageBoxButtons.OK, MessageBoxIcon.Error)
         End Try
     End Sub
 
@@ -149,36 +166,10 @@ Public Class FormSheetSettings
         Try
             buttonClearSheetSelection.Visible = True
             SetCurrentSheetMode(False)
-            '所有图纸模式：标题栏与 Size 从图纸资源加载对应值（不清空），
-            '名称/宽高/方向/选项做模式内重置
-            Dim oDrawingDocument As DrawingDocument = TryCast(ThisApplication.ActiveDocument, DrawingDocument)
-            If oDrawingDocument IsNot Nothing AndAlso oDrawingDocument.ActiveSheet IsNot Nothing Then
-                Dim oActiveSheet As Sheet = oDrawingDocument.ActiveSheet
 
-                '标题栏：加载文档中的标题栏定义列表，并选中当前图纸的标题栏
-                LoadTitleBlockListToComboBox(oDrawingDocument, oActiveSheet)
-
-                'Size：按当前图纸尺寸选中（作为应用到所有图纸的默认值）
-                Dim strSizeName As String = GetSheetSizeDisplayName(oActiveSheet.Size)
-                If comboBoxSheetSize.Items.Contains(strSizeName) Then
-                    comboBoxSheetSize.SelectedItem = strSizeName
-                Else
-                    comboBoxSheetSize.SelectedIndex = -1
-                End If
-            Else
-                LoadTitleBlockListToComboBox(Nothing, Nothing)
-                comboBoxSheetSize.SelectedIndex = -1
-            End If
-
-            '名称/方向/选项重置（标题栏与 Size 保留上面加载的值；宽高由尺寸变更事件回填标准值）
-            textBoxSheetName.Clear()
-            radioButtonOrientationPortrait.Checked = False
-            radioButtonOrientationLandscape.Checked = False
-            checkBoxExcludeFromCount.Checked = False
-            checkBoxExcludeFromPrint.Checked = False
-            radioButtonOrientationBottomRight.Checked = True
-            SetPreviewImageByTitleBlockLocation(GetSelectedTitleBlockLocation())
-            ApplyStandardSheetSizeToNumeric()
+            '所有图纸模式：所有参数默认为空，防止误点"应用"批量修改所有图纸。
+            '只保留标题栏定义列表供用户主动选择，其余（名称/尺寸/宽高/标题栏选中/方向/选项）全部清空。
+            ClearSheetInfoControls()
         Catch ex As Exception
             MessageBox.Show("切换模式失败：" & ex.Message, "图纸设置", MessageBoxButtons.OK, MessageBoxIcon.Error)
         End Try

@@ -112,6 +112,7 @@ Namespace InventorAddIn
         Private WithEvents Menu_添加直径_Buttondef As ButtonDefinition
         Private WithEvents Menu_统计_Buttondef As ButtonDefinition
         Private WithEvents Menu_文件只读_Buttondef As ButtonDefinition
+        Private WithEvents Menu_螺栓联接_Buttondef As ButtonDefinition
         Private WithEvents Menu_项目iProperty_Buttondef As ButtonDefinition
         Private WithEvents Menu_新建序号_Buttondef As Inventor.ButtonDefinition
         Private WithEvents Menu_修改部件iProperty_Buttondef As Inventor.ButtonDefinition
@@ -750,6 +751,12 @@ Namespace InventorAddIn
             Menu_文件只读_Buttondef = oCommandManager.ControlDefinitions.AddButtonDefinition("文件只读", "GLToolInName文件只读",
                 CommandTypesEnum.kShapeEditCmdType, ClientID, "", "单击设置当前编辑文件属性，被按下时为文件只读。", smallPicture, largePicture, ButtonDisplayEnum.kDisplayTextInLearningMode)
 
+            ' 更新螺栓联接（批次更新装配中的螺栓联接，跳过压缩件）
+            smallPicture = ClsPictureConverter.ImageToPictureDisp(My.Resources.更新螺栓联接16.ToBitmap)
+            largePicture = ClsPictureConverter.ImageToPictureDisp(My.Resources.更新螺栓联接32.ToBitmap)
+            Menu_螺栓联接_Buttondef = oCommandManager.ControlDefinitions.AddButtonDefinition("螺栓联接", "GLToolInName螺栓联接",
+                CommandTypesEnum.kShapeEditCmdType, ClientID, "", "批量更新装配中的螺栓联接（含子部件及阵列），压缩的螺栓联接自动跳过。", smallPicture, largePicture, ButtonDisplayEnum.kDisplayTextInLearningMode)
+
             smallPicture = ClsPictureConverter.ImageToPictureDisp(My.Resources.标准件可见性16.ToBitmap)
             largePicture = ClsPictureConverter.ImageToPictureDisp(My.Resources.标准件可见性32.ToBitmap)
             Menu_标准件可见性_Buttondef = oCommandManager.ControlDefinitions.AddButtonDefinition("标准件可见性", "GLToolInName标准件可见性",
@@ -1008,26 +1015,22 @@ Namespace InventorAddIn
                     oButtonDefinitions.Add(Menu_移动指定文件_Buttondef)
                     oButtonDefinitions.Add(Menu_查找缺失文件的部件_Buttondef)
                     oButtonDefinitions.Add(Menu_设置只读_Buttondef)
-                    oButtonDefinitions.Add(Menu_标准件可见性_Buttondef)
-                    oButtonDefinitions.Add(Menu_设值随机颜色_Buttondef)
-                    oButtonDefinitions.Add(Menu_替换为库文件_Buttondef)
-                    oButtonDefinitions.Add(Menu_刷新引用_Buttondef)
+
                     oButtonDefinitions.Add(Menu_移动指定文件_Buttondef)
                     oRibbonPanel.CommandControls.AddSplitButton(Menu_打开文件夹_Buttondef, oButtonDefinitions, False)
 
 
 
                     '==========================================
-                    '==========================================
                     oButtonDefinitions.Clear()
-                    oButtonDefinitions.Add(Menu_创建工程图_Buttondef)
-                    oButtonDefinitions.Add(Menu_创建展开图_Buttondef)
-                    oButtonDefinitions.Add(Menu_创建截屏_Buttondef)
-                    oButtonDefinitions.Add(Menu_检查是否有工程图_Buttondef)
-                    oButtonDefinitions.Add(Menu_打开指定工程图_Buttondef)
+                    oButtonDefinitions.Add(Menu_错误清理_Buttondef)
+                    oButtonDefinitions.Add(Menu_标准件可见性_Buttondef)
+                    oButtonDefinitions.Add(Menu_设值随机颜色_Buttondef)
+                    oButtonDefinitions.Add(Menu_替换为库文件_Buttondef)
+                    oButtonDefinitions.Add(Menu_刷新引用_Buttondef)
                     oButtonDefinitions.Add(Menu_文件只读_Buttondef)
                     oButtonDefinitions.Add(Menu_动态尺寸_Buttondef)
-                    oRibbonPanel.CommandControls.AddSplitButton(Menu_文件只读_Buttondef, oButtonDefinitions, False)
+                    oRibbonPanel.CommandControls.AddSplitButton(Menu_螺栓联接_Buttondef, oButtonDefinitions, False)
                     '==========================================
 
                     '==============================================
@@ -1075,7 +1078,15 @@ Namespace InventorAddIn
                     oButtonDefinitions.Add(Menu_量产iProperty_Buttondef)
                     oButtonDefinitions.Add(Menu_自定义iProperty_Buttondef)
                     oRibbonPanel.CommandControls.AddSplitButton(Menu_项目iProperty_Buttondef, oButtonDefinitions, True)
-                    oRibbonPanel.CommandControls.AddButton(Menu_工程图_Buttondef, True)
+
+                    '==========================================
+                    oButtonDefinitions.Clear()
+                    oButtonDefinitions.Add(Menu_创建工程图_Buttondef)
+                    oButtonDefinitions.Add(Menu_创建展开图_Buttondef)
+                    oButtonDefinitions.Add(Menu_创建截屏_Buttondef)
+                    oButtonDefinitions.Add(Menu_检查是否有工程图_Buttondef)
+                    oButtonDefinitions.Add(Menu_打开指定工程图_Buttondef)
+                    oRibbonPanel.CommandControls.AddSplitButton(Menu_工程图_Buttondef, oButtonDefinitions, True)
                     oRibbonPanel.CommandControls.AddButton(Menu_保存关闭_Buttondef, True)
 
 
@@ -1089,7 +1100,7 @@ Namespace InventorAddIn
                     ' Add the buttons to the tab, with the first and last ones being large and the other two small.
                     oButtonDefinitions.Clear()
                     oButtonDefinitions.Add(Menu_打开文件夹_Buttondef)
-                    oButtonDefinitions.Add(Menu_错误清理_Buttondef)
+
                     oButtonDefinitions.Add(Menu_清理冗余文件_Buttondef)
                     oButtonDefinitions.Add(Menu_快捷管理_Buttondef)
                     oButtonDefinitions.Add(Menu_快速打开_Buttondef)
@@ -1098,10 +1109,7 @@ Namespace InventorAddIn
                     oButtonDefinitions.Add(Menu_移动指定文件_Buttondef)
                     oButtonDefinitions.Add(Menu_查找缺失文件的部件_Buttondef)
                     oButtonDefinitions.Add(Menu_设置只读_Buttondef)
-                    oButtonDefinitions.Add(Menu_标准件可见性_Buttondef)
-                    oButtonDefinitions.Add(Menu_设值随机颜色_Buttondef)
-                    oButtonDefinitions.Add(Menu_替换为库文件_Buttondef)
-                    oButtonDefinitions.Add(Menu_刷新引用_Buttondef)
+
                     oButtonDefinitions.Add(Menu_移动指定文件_Buttondef)
                     oRibbonPanel.CommandControls.AddSplitButton(Menu_打开文件夹_Buttondef, oButtonDefinitions, False)
 
@@ -1110,14 +1118,14 @@ Namespace InventorAddIn
                     '==========================================
                     '==========================================
                     oButtonDefinitions.Clear()
-                    oButtonDefinitions.Add(Menu_创建工程图_Buttondef)
-                    oButtonDefinitions.Add(Menu_创建展开图_Buttondef)
-                    oButtonDefinitions.Add(Menu_创建截屏_Buttondef)
-                    oButtonDefinitions.Add(Menu_检查是否有工程图_Buttondef)
-                    oButtonDefinitions.Add(Menu_打开指定工程图_Buttondef)
+                    oButtonDefinitions.Add(Menu_错误清理_Buttondef)
+                    oButtonDefinitions.Add(Menu_标准件可见性_Buttondef)
+                    oButtonDefinitions.Add(Menu_设值随机颜色_Buttondef)
+                    oButtonDefinitions.Add(Menu_替换为库文件_Buttondef)
+                    oButtonDefinitions.Add(Menu_刷新引用_Buttondef)
                     oButtonDefinitions.Add(Menu_文件只读_Buttondef)
                     oButtonDefinitions.Add(Menu_动态尺寸_Buttondef)
-                    oRibbonPanel.CommandControls.AddSplitButton(Menu_文件只读_Buttondef, oButtonDefinitions, False)
+                    oRibbonPanel.CommandControls.AddSplitButton(Menu_螺栓联接_Buttondef, oButtonDefinitions, False)
                     '==========================================
 
                     '==============================================
@@ -1165,7 +1173,14 @@ Namespace InventorAddIn
                     oButtonDefinitions.Add(Menu_自定义iProperty_Buttondef)
                     oButtonDefinitions.Add(Menu_量产iProperty_Buttondef)
                     oRibbonPanel.CommandControls.AddSplitButton(Menu_项目iProperty_Buttondef, oButtonDefinitions, True)
-                    oRibbonPanel.CommandControls.AddButton(Menu_工程图_Buttondef, True)
+                    '==========================================
+                    oButtonDefinitions.Clear()
+                    oButtonDefinitions.Add(Menu_创建工程图_Buttondef)
+                    oButtonDefinitions.Add(Menu_创建展开图_Buttondef)
+                    oButtonDefinitions.Add(Menu_创建截屏_Buttondef)
+                    oButtonDefinitions.Add(Menu_检查是否有工程图_Buttondef)
+                    oButtonDefinitions.Add(Menu_打开指定工程图_Buttondef)
+                    oRibbonPanel.CommandControls.AddSplitButton(Menu_工程图_Buttondef, oButtonDefinitions, True)
                     oRibbonPanel.CommandControls.AddButton(Menu_保存关闭_Buttondef, True)
 
 
@@ -1215,15 +1230,17 @@ Namespace InventorAddIn
                     oButtonDefinitions.Add(Menu_色卡_Buttondef)
                     oButtonDefinitions.Add(Menu_孔着色_Buttondef)
                     oButtonDefinitions.Add(Menu_面着色_Buttondef)
-                    oButtonDefinitions.Add(Menu_创建工程图_Buttondef)
-                    oButtonDefinitions.Add(Menu_创建截屏_Buttondef)
+
                     oButtonDefinitions.Add(Menu_另存为副本_Buttondef)
 
                     oRibbonPanel.CommandControls.AddSplitButton(Menu_导出为Stp_Buttondef, oButtonDefinitions, False)
 
                     oButtonDefinitions.Clear()
                     oRibbonPanel.CommandControls.AddButton(Menu_项目iProperty_Buttondef, True)
-                    oRibbonPanel.CommandControls.AddButton(Menu_工程图_Buttondef, True)
+
+                    oButtonDefinitions.Add(Menu_创建工程图_Buttondef)
+                    oButtonDefinitions.Add(Menu_创建截屏_Buttondef)
+                    oRibbonPanel.CommandControls.AddSplitButton(Menu_工程图_Buttondef, oButtonDefinitions, True)
                     oRibbonPanel.CommandControls.AddButton(Menu_保存关闭_Buttondef, True)
 
                     oButtonDefinitions.Clear()
@@ -1265,8 +1282,6 @@ Namespace InventorAddIn
                     oButtonDefinitions.Add(Menu_色卡_Buttondef)
                     oButtonDefinitions.Add(Menu_孔着色_Buttondef)
                     oButtonDefinitions.Add(Menu_面着色_Buttondef)
-                    oButtonDefinitions.Add(Menu_创建工程图_Buttondef)
-                    oButtonDefinitions.Add(Menu_创建截屏_Buttondef)
                     oButtonDefinitions.Add(Menu_另存为副本_Buttondef)
 
                     oRibbonPanel.CommandControls.AddSplitButton(Menu_导出为Stp_Buttondef, oButtonDefinitions, False)
@@ -1275,7 +1290,11 @@ Namespace InventorAddIn
 
                     oButtonDefinitions.Clear()
                     oRibbonPanel.CommandControls.AddButton(Menu_项目iProperty_Buttondef, True)
-                    oRibbonPanel.CommandControls.AddButton(Menu_工程图_Buttondef, True)
+
+                    oButtonDefinitions.Clear()
+                    oButtonDefinitions.Add(Menu_创建工程图_Buttondef)
+                    oButtonDefinitions.Add(Menu_创建截屏_Buttondef)
+                    oRibbonPanel.CommandControls.AddSplitButton(Menu_工程图_Buttondef, oButtonDefinitions, True)
                     oRibbonPanel.CommandControls.AddButton(Menu_保存关闭_Buttondef, True)
 
                     '二维草图+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -1301,6 +1320,26 @@ Namespace InventorAddIn
                     oRibbonTab = oRibbon.RibbonTabs.Item("id_TabPlaceViews")
                     oRibbonPanel = oRibbonTab.RibbonPanels.Add(GLTool, "GLTool", ClientID)
 
+                    '==========================================
+
+
+                    oButtonDefinitions.Clear()
+                    oButtonDefinitions.Add(Menu_打开文件夹_Buttondef)
+                    oButtonDefinitions.Add(Menu_全部保存_Buttondef)
+                    oRibbonPanel.CommandControls.AddSplitButton(Menu_打开文件夹_Buttondef, oButtonDefinitions, False)
+                    '==========================================
+                    oButtonDefinitions.Clear()
+                    oButtonDefinitions.Add(Menu_格式转换_Buttondef)
+                    oButtonDefinitions.Add(Menu_快速打印_Buttondef)
+                    oButtonDefinitions.Add(Menu_批量打印_Buttondef)
+                    oButtonDefinitions.Add(Menu_错误清理_Buttondef)
+                    oButtonDefinitions.Add(Menu_量产iProperty_Buttondef)
+                    oButtonDefinitions.Add(Menu_还原旧版文件_Buttondef)
+                    oButtonDefinitions.Add(Menu_清理旧版文件_Buttondef)
+                    oButtonDefinitions.Add(Menu_选项_Buttondef)
+                    oRibbonPanel.CommandControls.AddSplitButton(Menu_格式转换_Buttondef, oButtonDefinitions, False)
+                    '==========================================
+
 
                     oButtonDefinitions.Clear()
                     oButtonDefinitions.Add(Menu_错误清理_Buttondef)
@@ -1322,25 +1361,7 @@ Namespace InventorAddIn
 
 
                     '==========================================
-                    '==========================================
 
-
-                    oButtonDefinitions.Clear()
-                    oButtonDefinitions.Add(Menu_打开文件夹_Buttondef)
-                    oButtonDefinitions.Add(Menu_全部保存_Buttondef)
-                    oRibbonPanel.CommandControls.AddSplitButton(Menu_打开文件夹_Buttondef, oButtonDefinitions, False)
-                    '==========================================
-                    oButtonDefinitions.Clear()
-                    oButtonDefinitions.Add(Menu_格式转换_Buttondef)
-                    oButtonDefinitions.Add(Menu_快速打印_Buttondef)
-                    oButtonDefinitions.Add(Menu_批量打印_Buttondef)
-                    oButtonDefinitions.Add(Menu_错误清理_Buttondef)
-                    oButtonDefinitions.Add(Menu_量产iProperty_Buttondef)
-                    oButtonDefinitions.Add(Menu_还原旧版文件_Buttondef)
-                    oButtonDefinitions.Add(Menu_清理旧版文件_Buttondef)
-                    oButtonDefinitions.Add(Menu_选项_Buttondef)
-                    oRibbonPanel.CommandControls.AddSplitButton(Menu_格式转换_Buttondef, oButtonDefinitions, False)
-                    '==========================================
 
                     ' oRibbonPanel = oRibbonTab.RibbonPanels.Add(GLTool, "ShinMaywaPartPanel", ClientID)
 
@@ -1861,6 +1882,13 @@ Namespace InventorAddIn
         Private Sub Menu_文件只读_Buttondef_OnExecute(ByVal Context As Inventor.NameValueMap) Handles Menu_文件只读_Buttondef.OnExecute
             Try
                 SetWriteOnly()
+            Catch __ex As Exception
+            End Try
+        End Sub
+
+        Private Sub Menu_螺栓联接_Buttondef_OnExecute(ByVal Context As Inventor.NameValueMap) Handles Menu_螺栓联接_Buttondef.OnExecute
+            Try
+                UpdateBoltedConnections()
             Catch __ex As Exception
             End Try
         End Sub

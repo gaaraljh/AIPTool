@@ -1111,5 +1111,11 @@
   <data name="SheetSettings16" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\Sheet Settings.ico;System.Drawing.Icon, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
+  <data name="更新螺栓联接16" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\更新螺栓联接16.ico;System.Drawing.Icon, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="更新螺栓联接32" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\更新螺栓联接32.ico;System.Drawing.Icon, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
 
 </root>
