@@ -44,6 +44,11 @@ Partial Class FormFormatConversion
         排除标准件ToolStripButton2 = New ToolStripButton()
         排除库文件ToolStripButton2 = New ToolStripButton()
         排除结构件ToolStripButton = New ToolStripButton()
+        ctx排除项 = New ContextMenuStrip(components)
+        tsmi排除标准件 = New ToolStripMenuItem()
+        tsmi排除库文件 = New ToolStripMenuItem()
+        tsmi排除结构件 = New ToolStripMenuItem()
+        tsmi排除自定义 = New ToolStripMenuItem()
         加载方式ToolStrip = New ToolStrip()
         加载方式ToolStripButton = New ToolStripLabel()
         ToolStripSeparator1 = New ToolStripSeparator()
@@ -244,7 +249,7 @@ Partial Class FormFormatConversion
         ' 
         ' 添加排除项ToolStripButton3
         ' 
-        添加排除项ToolStripButton3.CheckOnClick = True
+        添加排除项ToolStripButton3.CheckOnClick = False
         添加排除项ToolStripButton3.Enabled = False
         添加排除项ToolStripButton3.Image = CType(resources.GetObject("添加排除项ToolStripButton3.Image"), Image)
         添加排除项ToolStripButton3.ImageTransparentColor = Drawing.Color.Magenta
@@ -292,6 +297,43 @@ Partial Class FormFormatConversion
         排除结构件ToolStripButton.TextImageRelation = TextImageRelation.ImageAboveText
         排除结构件ToolStripButton.ToolTipText = "排除结构件"
         排除结构件ToolStripButton.Visible = False
+        ' 
+        ' ctx排除项
+        ' 
+        ctx排除项.Items.Add(tsmi排除标准件)
+        ctx排除项.Items.Add(tsmi排除库文件)
+        ctx排除项.Items.Add(tsmi排除结构件)
+        ctx排除项.Items.Add(New ToolStripSeparator())
+        ctx排除项.Items.Add(tsmi排除自定义)
+        ctx排除项.Name = "ctx排除项"
+        ctx排除项.Size = New Size(200, 150)
+        ' 
+        ' tsmi排除标准件
+        ' 
+        tsmi排除标准件.CheckOnClick = True
+        tsmi排除标准件.Name = "tsmi排除标准件"
+        tsmi排除标准件.Size = New Size(199, 30)
+        tsmi排除标准件.Text = "排除标准件"
+        ' 
+        ' tsmi排除库文件
+        ' 
+        tsmi排除库文件.CheckOnClick = True
+        tsmi排除库文件.Name = "tsmi排除库文件"
+        tsmi排除库文件.Size = New Size(199, 30)
+        tsmi排除库文件.Text = "排除库文件"
+        ' 
+        ' tsmi排除结构件
+        ' 
+        tsmi排除结构件.CheckOnClick = True
+        tsmi排除结构件.Name = "tsmi排除结构件"
+        tsmi排除结构件.Size = New Size(199, 30)
+        tsmi排除结构件.Text = "排除结构件 (Frame)"
+        ' 
+        ' tsmi排除自定义
+        ' 
+        tsmi排除自定义.Name = "tsmi排除自定义"
+        tsmi排除自定义.Size = New Size(199, 30)
+        tsmi排除自定义.Text = "自定义排除项…"
         ' 
         ' 加载方式ToolStrip
         ' 
@@ -739,5 +781,10 @@ Partial Class FormFormatConversion
     Friend WithEvents 排除标准件ToolStripButton2 As ToolStripButton
     Friend WithEvents 排除库文件ToolStripButton2 As ToolStripButton
     Friend WithEvents 排除结构件ToolStripButton As ToolStripButton
+    Friend WithEvents ctx排除项 As ContextMenuStrip
+    Friend WithEvents tsmi排除标准件 As ToolStripMenuItem
+    Friend WithEvents tsmi排除库文件 As ToolStripMenuItem
+    Friend WithEvents tsmi排除结构件 As ToolStripMenuItem
+    Friend WithEvents tsmi排除自定义 As ToolStripMenuItem
     Friend WithEvents 按装配顺序ToolStripButton2 As ToolStripButton
 End Class

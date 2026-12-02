@@ -143,6 +143,10 @@ Autodesk Inventor 表达视图(*.ipn)|*.ipn|"
     Public str钣金厚度检查 As String      '钣金件工程图是否检查材料板厚是否匹配
     Public str钣金厚度前缀 As String   '钣金厚度前缀，是一个用，分割的数组
 
+    ' BOM工具批量打开文档期间置 True：跳过 OnOpenDocument 里的检查/写属性，
+    ' 避免在文档打开过程中递归打开、弹假报错、写脏干扰视图方向
+    Public g_bomOpening As Boolean = False
+
 
     '默认打印设值
     Public Printer As String   '默认打印机
@@ -270,6 +274,8 @@ Autodesk Inventor 表达视图(*.ipn)|*.ipn|"
                 ' MessageBox.Show("before")
                 'str模型匹配检查标记 = 1
             Else
+                ' BOM工具批量打开时跳过检查与写属性（避免假报错/递归打开/视图干扰）
+                If g_bomOpening Then Exit Sub
 
                 If oInventorDocument.DocumentType = kPartDocumentObject Then
                     If str钣金厚度检查 = 1 Then

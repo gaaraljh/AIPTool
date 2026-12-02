@@ -123,7 +123,7 @@ Partial Class FormiProperty
         ' 
         cmb描述.Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
         cmb描述.FormattingEnabled = True
-        cmb描述.Items.AddRange(New Object() {"", "见本图", "无图", "无图,×", "无图,L="})
+        cmb描述.Items.AddRange(New Object() {"装配件", "焊接件", "钣金件", "机加件"})
         cmb描述.Location = New System.Drawing.Point(130, 357)
         cmb描述.Margin = New Padding(4, 6, 4, 6)
         cmb描述.Name = "cmb描述"

@@ -112,7 +112,7 @@ Namespace InventorAddIn
         Private WithEvents Menu_添加直径_Buttondef As ButtonDefinition
         Private WithEvents Menu_统计_Buttondef As ButtonDefinition
         Private WithEvents Menu_文件只读_Buttondef As ButtonDefinition
-        Private WithEvents Menu_螺栓联接_Buttondef As ButtonDefinition
+        Private WithEvents Menu_更新螺栓_Buttondef As ButtonDefinition
         Private WithEvents Menu_项目iProperty_Buttondef As ButtonDefinition
         Private WithEvents Menu_新建序号_Buttondef As Inventor.ButtonDefinition
         Private WithEvents Menu_修改部件iProperty_Buttondef As Inventor.ButtonDefinition
@@ -138,7 +138,7 @@ Namespace InventorAddIn
         Private WithEvents Menu_插入零部件_Buttondef As ButtonDefinition
         Private WithEvents Menu_BOM_Buttondef As ButtonDefinition
 
-        ' BOM 工具：调用 clsBomTool.Run()（代码自建界面，伪模态直到窗体关闭）
+        ' BOM 工具：显示 FormBomTool 独立设计器窗体（打开时读取当前装配体）
         '================================================================================
 
 #End Region
@@ -754,7 +754,7 @@ Namespace InventorAddIn
             ' 更新螺栓联接（批次更新装配中的螺栓联接，跳过压缩件）
             smallPicture = ClsPictureConverter.ImageToPictureDisp(My.Resources.更新螺栓联接16.ToBitmap)
             largePicture = ClsPictureConverter.ImageToPictureDisp(My.Resources.更新螺栓联接32.ToBitmap)
-            Menu_螺栓联接_Buttondef = oCommandManager.ControlDefinitions.AddButtonDefinition("螺栓联接", "GLToolInName螺栓联接",
+            Menu_更新螺栓_Buttondef = oCommandManager.ControlDefinitions.AddButtonDefinition("更新螺栓", "GLToolInName更新螺栓",
                 CommandTypesEnum.kShapeEditCmdType, ClientID, "", "批量更新装配中的螺栓联接（含子部件及阵列），压缩的螺栓联接自动跳过。", smallPicture, largePicture, ButtonDisplayEnum.kDisplayTextInLearningMode)
 
             smallPicture = ClsPictureConverter.ImageToPictureDisp(My.Resources.标准件可见性16.ToBitmap)
@@ -1030,7 +1030,7 @@ Namespace InventorAddIn
                     oButtonDefinitions.Add(Menu_刷新引用_Buttondef)
                     oButtonDefinitions.Add(Menu_文件只读_Buttondef)
                     oButtonDefinitions.Add(Menu_动态尺寸_Buttondef)
-                    oRibbonPanel.CommandControls.AddSplitButton(Menu_螺栓联接_Buttondef, oButtonDefinitions, False)
+                    oRibbonPanel.CommandControls.AddSplitButton(Menu_更新螺栓_Buttondef, oButtonDefinitions, False)
                     '==========================================
 
                     '==============================================
@@ -1125,7 +1125,7 @@ Namespace InventorAddIn
                     oButtonDefinitions.Add(Menu_刷新引用_Buttondef)
                     oButtonDefinitions.Add(Menu_文件只读_Buttondef)
                     oButtonDefinitions.Add(Menu_动态尺寸_Buttondef)
-                    oRibbonPanel.CommandControls.AddSplitButton(Menu_螺栓联接_Buttondef, oButtonDefinitions, False)
+                    oRibbonPanel.CommandControls.AddSplitButton(Menu_更新螺栓_Buttondef, oButtonDefinitions, False)
                     '==========================================
 
                     '==============================================
@@ -1705,12 +1705,23 @@ Namespace InventorAddIn
             End Try
         End Sub
 
-        'BOM工具 工具（需在部件环境中运行，调用 clsBomTool）
+        'BOM工具 工具（需在部件环境中运行，显示 FormBomTool 独立窗体）
         Private Sub Menu_BOM_Buttondef_OnExecute(ByVal Context As Inventor.NameValueMap) Handles Menu_BOM_Buttondef.OnExecute
             Try
-                ' 调用 clsBomTool 的代码自建界面 BOM 工具（Run 内部自建窗体并显示，伪模态直到关闭）
-                Dim oBom As New clsBomTool()
-                oBom.Run()
+                ' 已打开则激活，避免重复实例
+                For Each f As Form In System.Windows.Forms.Application.OpenForms
+                    If TypeOf f Is FormBomTool Then
+                        If f.WindowState = System.Windows.Forms.FormWindowState.Minimized Then
+                            f.WindowState = System.Windows.Forms.FormWindowState.Normal
+                        End If
+                        f.BringToFront()
+                        Exit Sub
+                    End If
+                Next
+
+                ' 新实例：Load 事件会自动读取当前装配体并填充表格
+                Dim frm As New FormBomTool()
+                frm.Show()
             Catch ex As Exception
                 MsgBox("BOM工具 运行失败：" & ex.Message, MsgBoxStyle.Exclamation, "BOM工具 ")
             End Try
@@ -1886,7 +1897,7 @@ Namespace InventorAddIn
             End Try
         End Sub
 
-        Private Sub Menu_螺栓联接_Buttondef_OnExecute(ByVal Context As Inventor.NameValueMap) Handles Menu_螺栓联接_Buttondef.OnExecute
+        Private Sub Menu_更新螺栓_Buttondef_OnExecute(ByVal Context As Inventor.NameValueMap) Handles Menu_更新螺栓_Buttondef.OnExecute
             Try
                 UpdateBoltedConnections()
             Catch __ex As Exception

@@ -6,6 +6,10 @@ Imports System.Windows.Forms
 ''' </summary>
 Public Class FormSheetSettings
 
+    Public Sub New()
+        InitializeComponent()
+    End Sub
+
     ' 是否处于"所有图纸"模式
     Private m_isAllSheetsMode As Boolean = False
 
@@ -376,7 +380,7 @@ Public Class FormSheetSettings
         Catch ex As Exception
             MessageBox.Show("应用图纸设置失败：" & ex.Message, "图纸设置", MessageBoxButtons.OK, MessageBoxIcon.Error)
         End Try
-        FormSheetSettings.ActiveForm.Close()
+        Me.Close()
     End Sub
 
     ''' <summary>应用设置到所有图纸</summary>

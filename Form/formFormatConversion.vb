@@ -14,6 +14,106 @@ Public Class FormFormatConversion
     Dim boolRun As Boolean = True
     Dim intConverted As Integer = 0   '已转换完成数（用于 TLS剩余数量 显示）
 
+    ' 自定义排除项：用户输入的关键字（路径/文件名含该关键字即排除，多个用 | 分隔）
+    Private m_str自定义排除关键字 As String = ""
+
+    Public Sub New()
+        InitializeComponent()
+        AddHandler tsmi排除标准件.CheckedChanged, AddressOf On排除项菜单状态变化
+        AddHandler tsmi排除库文件.CheckedChanged, AddressOf On排除项菜单状态变化
+        AddHandler tsmi排除结构件.CheckedChanged, AddressOf On排除项菜单状态变化
+        AddHandler tsmi排除自定义.Click, AddressOf On自定义排除项点击
+    End Sub
+
+    ''' <summary>
+    ''' 供 BOM 工具调用：打开（或激活）格式转换窗体，并把指定的文件路径加入文件列表。
+    ''' </summary>
+    Public Shared Function AppendFilesFromBom(ByVal filePaths As IEnumerable(Of String)) As Integer
+        If filePaths Is Nothing Then Return 0
+        Dim paths As New List(Of String)()
+        For Each p As String In filePaths
+            If Not String.IsNullOrEmpty(p) AndAlso System.IO.File.Exists(p) AndAlso Not paths.Contains(p) Then paths.Add(p)
+        Next
+        If paths.Count = 0 Then Return 0
+
+        FormManager.ShowForm(Of FormFormatConversion)()
+        For Each f As Form In System.Windows.Forms.Application.OpenForms
+            If TypeOf f Is FormFormatConversion Then
+                Dim target As FormFormatConversion = CType(f, FormFormatConversion)
+
+                ' 自动勾选“工程图”和“零部件”，并同步两个按钮的可用性
+                target.工程图ToolStripButton.Checked = True
+                target.零部件ToolStripButton.Checked = True
+                target.工程图ToolStripButton_Click(target.工程图ToolStripButton, EventArgs.Empty)
+                target.零部件ToolStripButton_Click(target.零部件ToolStripButton, EventArgs.Empty)
+
+                ' 直接逐项加入，不再经过 AddFilesInListView 的排除项/扩展名过滤
+                target.Lvw文件列表.BeginUpdate()
+                Dim added As Integer = 0
+                For Each p As String In paths
+                    Dim exists As Boolean = False
+                    For Each li As ListViewItem In target.Lvw文件列表.Items
+                        If String.Equals(li.Text, p, StringComparison.OrdinalIgnoreCase) Then
+                            exists = True
+                            Exit For
+                        End If
+                    Next
+                    If Not exists Then
+                        target.Lvw文件列表.Items.Add(p)
+                        added += 1
+                    End If
+                Next
+                target.Lvw文件列表.EndUpdate()
+                target.Lvw文件列表.AutoResizeColumns(ColumnHeaderAutoResizeStyle.HeaderSize)
+                target.Update剩余数量()
+                Return added
+            End If
+        Next
+        Return 0
+    End Function
+
+    ''' <summary>点击"排除项"按钮：弹出下拉勾选菜单</summary>
+    Private Sub 添加排除项ToolStripButton3_Click(sender As Object, e As EventArgs) Handles 添加排除项ToolStripButton3.Click
+        If Not 添加排除项ToolStripButton3.Enabled Then Exit Sub
+        ctx排除项.Show(System.Windows.Forms.Cursor.Position)
+    End Sub
+
+    ''' <summary>三个可勾选菜单项状态同步到原按钮，保持既有排除逻辑不变</summary>
+    Private Sub On排除项菜单状态变化(sender As Object, e As EventArgs)
+        排除标准件ToolStripButton2.Checked = tsmi排除标准件.Checked
+        排除库文件ToolStripButton2.Checked = tsmi排除库文件.Checked
+        排除结构件ToolStripButton.Checked = tsmi排除结构件.Checked
+        更新排除项按钮文字()
+    End Sub
+
+    ''' <summary>自定义排除项：弹出输入框收集关键字，确认后用于路径过滤</summary>
+    Private Sub On自定义排除项点击(sender As Object, e As EventArgs)
+        Dim input As String = InputBox("请输入要排除的路径关键字（多个关键字用 | 分隔，留空则取消自定义排除）：",
+                                       "自定义排除项", m_str自定义排除关键字)
+        m_str自定义排除关键字 = input.Trim()
+        tsmi排除自定义.Checked = (m_str自定义排除关键字 <> "")
+        更新排除项按钮文字()
+    End Sub
+
+    Private Sub 更新排除项按钮文字()
+        Dim n As Integer = 0
+        If tsmi排除标准件.Checked Then n += 1
+        If tsmi排除库文件.Checked Then n += 1
+        If tsmi排除结构件.Checked Then n += 1
+        If tsmi排除自定义.Checked Then n += 1
+        添加排除项ToolStripButton3.Text = If(n > 0, "排除项 (" & n & ")", "排除项")
+    End Sub
+
+    ''' <summary>判断路径是否命中自定义排除关键字</summary>
+    Private Function IsCustomExcluded(strFullName As String) As Boolean
+        If String.IsNullOrEmpty(m_str自定义排除关键字) Then Return False
+        For Each kw As String In m_str自定义排除关键字.Split("|"c)
+            Dim k As String = kw.Trim()
+            If k <> "" AndAlso InStr(strFullName, k, CompareMethod.Text) > 0 Then Return True
+        Next
+        Return False
+    End Function
+
     ''' <summary>
     ''' 更新“TLS剩余数量”标签：格式为 剩余值/总数（如 7/8）。
     ''' 总数取文件列表项数，剩余值 = 总数 - 已转换完成数。
@@ -65,6 +165,9 @@ Public Class FormFormatConversion
                 InStr(strInventorDocumentFullFileName, "零件库") > 0) Then
                 Continue For
             End If
+
+            '自定义排除项
+            If IsCustomExcluded(strInventorDocumentFullFileName) Then Continue For
 
             strExtension = GetFileExtensionLCase(strInventorDocumentFullFileName)
 
@@ -338,6 +441,9 @@ Public Class FormFormatConversion
                     InStr(strDestinationFileFolder, "库文件") > 0 OrElse
                     InStr(strDestinationFileFolder, "零件库") > 0) Then Continue For
 
+                '自定义排除项
+                If IsCustomExcluded(strDestinationFileFolder) Then Continue For
+
                 If IsItemInListView(Lvw文件列表, strDestinationFileFolder) = False Then
 
                     strExtension = GetFileExtensionLCase(strDestinationFileFolder)
@@ -460,19 +566,6 @@ Public Class FormFormatConversion
         浏览ToolStripButton.Enabled = 指定文件夹ToolStripButton.Checked
     End Sub
 
-    '排除项：点击后显示/隐藏 标准件、库文件、结构件 三个排除按钮
-    Private Sub 添加排除项ToolStripButton3_Click(sender As Object, e As EventArgs) Handles 添加排除项ToolStripButton3.Click
-        Dim blnVisible = 添加排除项ToolStripButton3.Checked
-        排除标准件ToolStripButton2.Visible = blnVisible
-        排除库文件ToolStripButton2.Visible = blnVisible
-        排除结构件ToolStripButton.Visible = blnVisible
-
-        '设计器中三个按钮默认 Enabled=False，显示时必须同步启用，否则灰色不可点
-        排除标准件ToolStripButton2.Enabled = blnVisible
-        排除库文件ToolStripButton2.Enabled = blnVisible
-        排除结构件ToolStripButton.Enabled = blnVisible
-    End Sub
-
     Private Sub 导入已打开的文件ToolStripButton_Click(sender As Object, e As EventArgs) Handles ToolStripButton4.Click
         Dim oInventorDocument As Document
         Dim strInventorDocumentFullFileName As String
@@ -495,6 +588,9 @@ Public Class FormFormatConversion
                (InStr(strInventorDocumentFullFileName, "外购件库") > 0 OrElse
                 InStr(strInventorDocumentFullFileName, "库文件") > 0 OrElse
                 InStr(strInventorDocumentFullFileName, "零件库") > 0) Then Continue For
+
+            '自定义排除项
+            If IsCustomExcluded(strInventorDocumentFullFileName) Then Continue For
 
             If IsItemInListView(Lvw文件列表, strInventorDocumentFullFileName) = False Then
 

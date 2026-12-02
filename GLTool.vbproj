@@ -31,9 +31,9 @@
     <Product>GLTool</Product>
     <Copyright>Copyright ©  2016-2026</Copyright>
     <Trademark></Trademark>
-    <Version>1.26.12.02</Version>
-    <AssemblyVersion>2026.12.02</AssemblyVersion>
-    <FileVersion>1.26.11.19</FileVersion>
+    <Version></Version>
+    <AssemblyVersion>2026.12.20</AssemblyVersion>
+    <FileVersion></FileVersion>
     <InformationalVersion>1.26.11.19</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
@@ -135,6 +135,7 @@
 
   <!-- 以下文件不在原 .NET Framework 工程中（草稿/历史遗留），SDK 默认全局 glob 会拾取，需排除 -->
   <ItemGroup>
+    <Compile Remove="Class\clsBomTool.vb" />
     <Compile Remove="clsBomTool.vb" />
     <Compile Remove="Class\clsGetSketchPoint.vb" />
     <Compile Remove="Class\clsMiniToolbar.vb" />
